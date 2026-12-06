@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RIFE / TensorRT 配置台</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172027;
+      --muted: #65717a;
+      --paper: #f4f3ef;
+      --panel: #fffefa;
+      --line: #d6d5cf;
+      --accent: #096b72;
+      --accent-soft: #dceeed;
+      --warn: #9b4b17;
+      --danger: #a02f2f;
+      --shadow: 0 12px 34px rgba(28, 37, 40, .08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(rgba(23, 32, 39, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(23, 32, 39, .035) 1px, transparent 1px);
+      background-size: 24px 24px;
+      font-family: "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
+      font-size: 14px;
+    }
+
+    button, input, select, textarea { font: inherit; }
+    button, input, select, textarea { letter-spacing: 0; }
+
+    .shell {
+      width: min(1220px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 44px;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 0 2px 20px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border: 1px solid #07555b;
+      border-radius: 6px;
+      color: white;
+      background: var(--accent);
+      font-family: Consolas, monospace;
+      font-weight: 700;
+      font-size: 17px;
+    }
+
+    h1 { margin: 0 0 3px; font: 650 23px/1.2 "Segoe UI Variable", sans-serif; }
+    .subtitle, .status-detail { color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+    button {
+      min-height: 36px;
+      padding: 7px 13px;
+      border: 1px solid #b9bfbe;
+      border-radius: 5px;
+      color: var(--ink);
+      background: #fff;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    button.primary { border-color: var(--accent); color: white; background: var(--accent); }
+    button.primary:hover:not(:disabled) { color: white; background: #075a60; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+
+    .statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 48px;
+      padding: 10px 2px;
+    }
+
+    .status { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #9aa2a5; }
+    .dot.ready { background: #258452; }
+    .dot.dirty { background: #d17a19; }
+    .dot.error { background: var(--danger); }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 184px minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    nav {
+      position: sticky;
+      top: 18px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: rgba(255, 254, 250, .9);
+      box-shadow: var(--shadow);
+    }
+
+    .tab {
+      display: flex;
+      width: 100%;
+      min-height: 44px;
+      align-items: center;
+      padding: 0 14px;
+      border: 0;
+      border-bottom: 1px solid #e4e3de;
+      border-radius: 0;
+      background: transparent;
+      text-align: left;
+    }
+
+    .tab:last-child { border-bottom: 0; }
+    .tab.active { color: var(--accent); background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
+
+    main {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .pane { display: none; padding: 24px; animation: enter .18s ease-out; }
+    .pane.active { display: block; }
+    @keyframes enter { from { opacity: 0; transform: translateY(3px); } }
+
+    .section-head { margin-bottom: 20px; }
+    h2 { margin: 0 0 5px; font-size: 19px; font-weight: 650; }
+    .section-head p { margin: 0; color: var(--muted); line-height: 1.55; }
+
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 22px; }
+    .field { min-width: 0; }
+    .field.wide { grid-column: 1 / -1; }
+    label.title { display: block; margin-bottom: 7px; font-weight: 600; }
+    .hint { margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+
+    input[type="number"], input[type="text"], select, textarea {
+      width: 100%;
+      min-height: 38px;
+      border: 1px solid #bfc4c2;
+      border-radius: 5px;
+      color: var(--ink);
+      background: white;
+      outline: none;
+    }
+
+    input, select { padding: 7px 10px; }
+    textarea { min-height: 138px; padding: 10px; resize: vertical; font-family: Consolas, monospace; line-height: 1.55; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(9, 107, 114, .12); }
+    input:disabled, select:disabled, textarea:disabled { color: #8d9496; background: #ecece8; cursor: not-allowed; }
+
+    .switch-row {
+      display: flex;
+      min-height: 42px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      padding: 8px 0;
+      border-bottom: 1px solid #e5e4df;
+    }
+
+    .switch-row:last-child { border-bottom: 0; }
+    .switch-copy strong { display: block; margin-bottom: 2px; }
+    .switch-copy span { color: var(--muted); font-size: 12px; }
+    .switch { position: relative; flex: 0 0 42px; width: 42px; height: 24px; }
+    .switch input { position: absolute; opacity: 0; }
+    .switch span { position: absolute; inset: 0; border-radius: 12px; background: #b7bdbc; cursor: pointer; transition: .15s; }
+    .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: white; transition: .15s; }
+    .switch input:checked + span { background: var(--accent); }
+    .switch input:checked + span::after { transform: translateX(18px); }
+    .switch input:disabled + span { opacity: .45; cursor: not-allowed; }
+
+    .shape-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .shape-box { padding: 12px; border: 1px solid #d7d7d1; border-radius: 6px; background: #fafaf7; }
+    .shape-box strong { display: block; margin-bottom: 9px; font-size: 12px; text-transform: uppercase; color: var(--muted); }
+    .pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 7px; }
+    .pair input { min-width: 0; }
+    .pair span { color: var(--muted); }
+
+    .notice { margin-top: 20px; padding: 12px 14px; border-left: 3px solid var(--warn); background: #fff5e9; color: #6e3b18; line-height: 1.55; }
+    .notice.error { border-color: var(--danger); color: #782525; background: #fff0f0; }
+
+    details.advanced { margin-top: 22px; border-top: 1px solid var(--line); }
+    details.advanced summary { padding: 16px 2px; color: var(--accent); font-weight: 650; cursor: pointer; list-style-position: inside; }
+    details.advanced[open] summary { margin-bottom: 18px; border-bottom: 1px solid #e5e4df; }
+    .source-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+    .source-row .field { flex: 1 1 300px; }
+    .source-row button { flex: 0 0 auto; }
+    .backend-description { margin-top: 8px; min-height: 38px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+
+    dialog { width: min(560px, calc(100% - 30px)); border: 1px solid var(--line); border-radius: 7px; padding: 0; box-shadow: 0 24px 80px rgba(0, 0, 0, .2); }
+    dialog::backdrop { background: rgba(20, 27, 30, .45); }
+    .dialog-body { padding: 22px; }
+    .dialog-body h2 { margin-bottom: 12px; }
+    .dialog-body p { color: var(--muted); line-height: 1.6; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px; border-top: 1px solid var(--line); background: #f6f6f2; }
+
+    @media (max-width: 760px) {
+      .shell { width: min(100% - 20px, 620px); padding-top: 16px; }
+      header { align-items: flex-start; flex-direction: column; }
+      .actions { justify-content: flex-start; }
+      .workspace { grid-template-columns: 1fr; }
+      nav { position: static; display: grid; grid-template-columns: repeat(3, 1fr); }
+      .tab { justify-content: center; padding: 0 6px; border-bottom: 0; border-right: 1px solid #e4e3de; }
+      .tab.active { box-shadow: inset 0 -3px var(--accent); }
+      .pane { padding: 18px; }
+      .grid, .shape-grid { grid-template-columns: 1fr; }
+      .field.wide { grid-column: auto; }
+      .statusbar { align-items: flex-start; flex-direction: column; gap: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand">
+        <div class="brand-mark">RF</div>
+        <div>
+          <h1>RIFE / TensorRT 配置台</h1>
+          <div class="subtitle">VapourSynth 单脚本配置器</div>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="openButton" type="button">打开 VPY</button>
+        <button id="resetButton" type="button">恢复推荐值</button>
+        <button id="downloadButton" type="button" disabled>下载副本</button>
+        <button id="saveButton" class="primary" type="button" disabled>保存到原文件</button>
+      </div>
+    </header>
+
+    <div class="statusbar">
+      <div class="status"><span id="statusDot" class="dot"></span><span id="statusText">尚未载入脚本</span></div>
+      <div id="statusDetail" class="status-detail">请打开同目录下的 RIFE_TRT.vpy</div>
+    </div>
+
+    <div class="workspace">
+      <nav aria-label="配置分类">
+        <button class="tab active" data-pane="rife" type="button">RIFE 模型</button>
+        <button class="tab" data-pane="runtime" type="button">运行时</button>
+        <button class="tab" data-pane="resolution" type="button">分辨率限制</button>
+      </nav>
+
+      <main>
+        <section id="rife" class="pane active">
+          <div class="section-head">
+            <h2>模型与插帧</h2>
+            <p>选择 RIFE 模型和输出倍率；模型列表可显示 wrapper 全集或扫描本地目录。</p>
+          </div>
+          <div class="grid">
+            <div class="field wide">
+              <label class="title" for="modelSource">模型列表来源</label>
+              <div class="source-row">
+                <div class="field">
+                  <select id="modelSource">
+                    <option value="all">全部受当前 RIFE wrapper 支持的模型</option>
+                    <option value="local">扫描用户选择的本地 models 目录</option>
+                  </select>
+                </div>
+                <button id="scanModelsButton" type="button" hidden>选择 models 目录</button>
+              </div>
+              <div id="modelSourceHint" class="hint">浏览器不能读取 VSSCRIPT_PATH；本地模式需要手动授权选择 models 目录。</div>
+            </div>
+            <div class="field wide">
+              <label class="title" for="model">RIFE 模型</label>
+              <select id="model" data-key="model"></select>
+              <div id="modelHint" class="hint"></div>
+            </div>
+            <div class="field">
+              <label class="title" for="multiplier">插帧倍率</label>
+              <input id="multiplier" data-key="multiplier" type="number" min="2" max="16" step="1">
+              <div class="hint">2 表示每两帧之间生成 1 帧；整数倍率适合实时播放。</div>
+            </div>
+          </div>
+          <details class="advanced">
+            <summary>RIFE 高级选项</summary>
+            <div class="grid">
+              <div class="field">
+                <label class="title" for="scene_threshold">场景切换阈值</label>
+                <input id="scene_threshold" data-key="scene_threshold" type="number" min="0" max="1" step="0.01">
+                <div class="hint">常用范围 0.10–0.20；0 表示关闭检测。</div>
+              </div>
+              <div class="field">
+                <label class="title" for="implementation">ONNX 实现</label>
+                <select id="implementation" data-key="implementation">
+                  <option value="2">V2（内置 padding，降低 PCIe 压力）</option>
+                  <option value="1">V1（兼容路径）</option>
+                </select>
+              </div>
+              <div class="field wide">
+                <div class="switch-row">
+                  <div class="switch-copy"><strong>Ensemble / TTA</strong><span id="ensembleHint">需要对应的 _ensemble.onnx 文件，请自行确认模型支持情况</span></div>
+                  <label class="switch"><input id="ensemble" data-key="ensemble" type="checkbox"><span></span></label>
+                </div>
+              </div>
+            </div>
+          </details>
+          <div id="modelNotice" class="notice" hidden></div>
+        </section>
+
+        <section id="runtime" class="pane">
+          <div class="section-head">
+            <h2>推理运行时</h2>
+            <p>选择后端并设置通用运行参数；高级区域会随所选后端切换。</p>
+          </div>
+          <div class="grid">
+            <div class="field wide">
+              <label class="title" for="backend">后端</label>
+              <select id="backend" data-key="backend">
+                <option value="TRT">TensorRT（标准）</option>
+                <option value="TRT_RTX">TensorRT RTX</option>
+              </select>
+              <div id="backendDescription" class="backend-description"></div>
+            </div>
+            <div class="field">
+              <label class="title" for="device_id">GPU 设备 ID</label>
+              <input id="device_id" data-key="device_id" type="number" min="0" max="15" step="1">
+            </div>
+            <div class="field">
+              <label class="title" for="num_streams">推理流数量</label>
+              <input id="num_streams" data-key="num_streams" type="number" min="1" max="16" step="1">
+              <div class="hint">建议依次实测 1、2、3；更多流通常占用更多显存。</div>
+            </div>
+            <div class="field">
+              <label class="title" for="workspace">Workspace</label>
+              <input id="workspace" data-key="workspace" type="number" min="0" step="1">
+              <div class="hint">0 传入 None，让构建器自行决定。</div>
+            </div>
+            <div class="field wide">
+              <div class="switch-row">
+                <div class="switch-copy"><strong>FP16</strong><span>RTX 通常应启用；关闭后输入与输出改用 RGBS</span></div>
+                <label class="switch"><input id="fp16" data-key="fp16" type="checkbox"><span></span></label>
+              </div>
+              <div class="switch-row">
+                <div class="switch-copy"><strong>CUDA Graph</strong><span>固定形状实时播放通常更快，兼容问题时关闭</span></div>
+                <label class="switch"><input id="use_cuda_graph" data-key="use_cuda_graph" type="checkbox"><span></span></label>
+              </div>
+            </div>
+          </div>
+          <details class="advanced">
+            <summary id="runtimeAdvancedTitle">TensorRT 高级选项</summary>
+            <div class="grid">
+              <div class="field">
+                <label class="title" for="builder_optimization_level">Builder 优化等级</label>
+                <input id="builder_optimization_level" data-key="builder_optimization_level" data-nullable type="number" min="0" max="5" step="1" placeholder="继承运行时默认值">
+              </div>
+              <div class="field">
+                <label class="title" for="max_aux_streams">最大辅助流</label>
+                <input id="max_aux_streams" data-key="max_aux_streams" data-nullable type="number" min="0" step="1" placeholder="继承运行时默认值">
+              </div>
+              <div class="field">
+                <label class="title" for="max_tactics">最大 Tactics</label>
+                <input id="max_tactics" data-key="max_tactics" data-nullable type="number" min="1" step="1" placeholder="继承运行时默认值">
+              </div>
+              <div class="field">
+                <label class="title" for="tiling_optimization_level">Tiling 优化等级</label>
+                <input id="tiling_optimization_level" data-key="tiling_optimization_level" data-nullable type="number" min="0" max="5" step="1" placeholder="继承运行时默认值">
+              </div>
+              <div class="field">
+                <label class="title" for="l2_limit_for_tiling">Tiling L2 限制</label>
+                <input id="l2_limit_for_tiling" data-key="l2_limit_for_tiling" data-nullable type="number" min="-1" step="1" placeholder="继承运行时默认值">
+              </div>
+              <div class="field">
+                <label class="title" for="use_cudnn">CUDNN tactics</label>
+                <select id="use_cudnn" data-key="use_cudnn" data-tristate><option value="inherit">继承运行时默认值</option><option value="true">启用</option><option value="false">禁用</option></select>
+              </div>
+              <div class="field">
+                <label class="title" for="use_edge_mask_convolutions">Edge-mask convolutions</label>
+                <select id="use_edge_mask_convolutions" data-key="use_edge_mask_convolutions" data-tristate><option value="inherit">继承运行时默认值</option><option value="true">启用</option><option value="false">禁用</option></select>
+              </div>
+              <div class="field trt-only">
+                <label class="title" for="trt_tf32">TF32</label>
+                <select id="trt_tf32" data-key="trt_tf32" data-tristate><option value="inherit">继承标准 TRT 默认值</option><option value="true">启用</option><option value="false">禁用</option></select>
+              </div>
+              <div class="field trt-only">
+                <label class="title" for="trt_use_cublas">CUBLAS tactics</label>
+                <select id="trt_use_cublas" data-key="trt_use_cublas" data-tristate><option value="inherit">继承标准 TRT 默认值</option><option value="true">启用</option><option value="false">禁用</option></select>
+              </div>
+              <div class="field trt-only">
+                <label class="title" for="trt_use_jit_convolutions">JIT convolutions</label>
+                <select id="trt_use_jit_convolutions" data-key="trt_use_jit_convolutions" data-tristate><option value="inherit">继承标准 TRT 默认值</option><option value="true">启用</option><option value="false">禁用</option></select>
+              </div>
+              <div class="field trt-only">
+                <label class="title" for="trt_heuristic">Heuristic builder</label>
+                <select id="trt_heuristic" data-key="trt_heuristic" data-tristate><option value="inherit">继承标准 TRT 默认值</option><option value="true">启用</option><option value="false">禁用</option></select>
+              </div>
+              <div class="field">
+                <label class="title" for="verbose">详细日志</label>
+                <select id="verbose" data-key="verbose" data-tristate><option value="inherit">继承运行时默认值</option><option value="true">启用</option><option value="false">禁用</option></select>
+              </div>
+              <div class="field wide">
+                <label class="title" for="custom_args">额外构建参数</label>
+                <textarea id="custom_args" data-key="custom_args" placeholder="每行一个参数，例如：&#10;--profilingVerbosity=detailed"></textarea>
+                <div class="hint">这些参数通常不进入 engine 缓存键；修改后建议清理对应旧缓存。</div>
+              </div>
+            </div>
+          </details>
+          <div id="backendNotice" class="notice" hidden></div>
+        </section>
+
+        <section id="resolution" class="pane">
+          <div class="section-head">
+            <h2>分辨率限制</h2>
+            <p>限制 RIFE 的处理高度；动态 engine profile 收纳在高级区域。</p>
+          </div>
+          <div class="grid">
+            <div class="field">
+              <label class="title" for="max_height">最大处理高度</label>
+              <input id="max_height" data-key="max_height" type="number" min="0" max="8192" step="2">
+              <div class="hint">超过此高度时等比预缩放；0 表示不限制。</div>
+            </div>
+          </div>
+          <details class="advanced">
+            <summary>Engine shape 高级选项</summary>
+            <div class="switch-row">
+              <div class="switch-copy"><strong>固定形状</strong><span>启用后根据当前视频尺寸自动构建，忽略下方 profile</span></div>
+              <label class="switch"><input id="static_shape" data-key="static_shape" type="checkbox"><span></span></label>
+            </div>
+            <div id="shapeFields" class="shape-grid" style="margin-top:18px">
+              <div class="shape-box">
+                <strong>最小尺寸</strong>
+                <div class="pair"><input id="min_w" type="number" min="1" step="2"><span>×</span><input id="min_h" type="number" min="1" step="2"></div>
+              </div>
+              <div class="shape-box">
+                <strong>最佳尺寸</strong>
+                <div class="pair"><input id="opt_w" type="number" min="1" step="2"><span>×</span><input id="opt_h" type="number" min="1" step="2"></div>
+              </div>
+              <div class="shape-box">
+                <strong>最大尺寸</strong>
+                <div class="pair"><input id="max_w" type="number" min="1" step="2"><span>×</span><input id="max_h" type="number" min="1" step="2"></div>
+              </div>
+            </div>
+            <div id="shapeNotice" class="notice" hidden></div>
+          </details>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="messageDialog">
+    <div class="dialog-body"><h2 id="dialogTitle"></h2><p id="dialogMessage"></p></div>
+    <div class="dialog-actions"><button id="dialogClose" class="primary" type="button">确定</button></div>
+  </dialog>
+
+  <script>
+    const defaults = {
+      model: "v4_25_lite", multiplier: 2, max_height: 1440, scene_threshold: 0.15,
+      implementation: 2, ensemble: false, backend: "TRT", device_id: 0,
+      num_streams: 2, fp16: true, use_cuda_graph: true, static_shape: true,
+      min_shapes: [1280, 720], opt_shapes: [1920, 1080], max_shapes: [3840, 2160],
+      workspace: 0, builder_optimization_level: null, max_aux_streams: null,
+      max_tactics: null, use_cudnn: null, use_edge_mask_convolutions: null,
+      verbose: null, trt_tf32: null, trt_use_cublas: null,
+      trt_use_jit_convolutions: null, trt_heuristic: null,
+      tiling_optimization_level: null, l2_limit_for_tiling: null, custom_args: null
+    };
+
+    const configPattern = /(# RIFE_CONFIG_BEGIN\s*CONFIG\s*=\s*json\.loads\(r'''\s*)([\s\S]*?)(\s*'''\)\s*# RIFE_CONFIG_END)/;
+    const allModels = [
+      "v4_0", "v4_2", "v4_3", "v4_4", "v4_5", "v4_6", "v4_7", "v4_8", "v4_9",
+      "v4_10", "v4_11", "v4_12", "v4_12_lite", "v4_13", "v4_13_lite", "v4_14",
+      "v4_14_lite", "v4_15", "v4_15_lite", "v4_16_lite", "v4_17", "v4_17_lite",
+      "v4_18", "v4_19", "v4_20", "v4_21", "v4_22", "v4_22_lite", "v4_23", "v4_24",
+      "v4_25", "v4_25_lite", "v4_25_heavy", "v4_26", "v4_26_heavy"
+    ];
+    const backendDescriptions = {
+      TRT: "标准 TensorRT + trtexec。兼容路径成熟，可控制 FP16 I/O、TF32 和 tactic source，建议先用它建立性能基线。",
+      TRT_RTX: "独立 TensorRT RTX runtime/builder。FP16 会先转换 ONNX；不支持标准 TRT 的 TF32、CUBLAS、JIT convolution 和 heuristic 选项。"
+    };
+    let config = structuredClone(defaults);
+    let scriptText = "";
+    let fileHandle = null;
+    let dirty = false;
+    let localModels = new Map();
+
+    const $ = (id) => document.getElementById(id);
+    const keyedControls = [...document.querySelectorAll("[data-key]")];
+
+    function showDialog(title, message) {
+      $("dialogTitle").textContent = title;
+      $("dialogMessage").textContent = message;
+      $("messageDialog").showModal();
+    }
+
+    function setStatus(kind, text, detail) {
+      $("statusDot").className = `dot ${kind}`;
+      $("statusText").textContent = text;
+      $("statusDetail").textContent = detail;
+    }
+
+    function readControl(control) {
+      if (control.type === "checkbox") return control.checked;
+      if (control.type === "radio") return control.checked ? control.value : undefined;
+      if (control.dataset.tristate !== undefined) return control.value === "inherit" ? null : control.value === "true";
+      if (control.id === "custom_args") {
+        const args = control.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+        return args.length ? args : null;
+      }
+      if (control.type === "number") return control.value === "" && control.dataset.nullable !== undefined ? null : Number(control.value);
+      if (control.id === "implementation") return Number(control.value);
+      return control.value;
+    }
+
+    function writeControl(control) {
+      const value = config[control.dataset.key];
+      if (control.type === "checkbox") control.checked = Boolean(value);
+      else if (control.type === "radio") control.checked = control.value === value;
+      else if (control.dataset.tristate !== undefined) control.value = value === null ? "inherit" : String(value);
+      else if (control.id === "custom_args") control.value = (value || []).join("\n");
+      else control.value = value ?? "";
+    }
+
+    function readShapes() {
+      config.min_shapes = [Number($("min_w").value), Number($("min_h").value)];
+      config.opt_shapes = [Number($("opt_w").value), Number($("opt_h").value)];
+      config.max_shapes = [Number($("max_w").value), Number($("max_h").value)];
+    }
+
+    function writeShapes() {
+      [["min", config.min_shapes], ["opt", config.opt_shapes], ["max", config.max_shapes]].forEach(([prefix, values]) => {
+        $(`${prefix}_w`).value = values[0];
+        $(`${prefix}_h`).value = values[1];
+      });
+    }
+
+    function modelLabel(name) {
+      return name.replace(/^v(\d+)_(\d+)/, "v$1.$2").replaceAll("_", " ");
+    }
+
+    function renderModels(models = allModels) {
+      const selected = config.model;
+      const available = models.includes(selected) ? models : [selected, ...models];
+      $("model").replaceChildren(...available.map(name => {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = modelLabel(name) + (name === selected && !models.includes(name) ? "（当前配置，未在目录中发现）" : "");
+        return option;
+      }));
+      $("model").value = selected;
+      const localMode = $("modelSource").value === "local";
+      $("model").disabled = localMode && !localModels.size;
+      $("modelHint").textContent = localMode
+        ? localModels.size
+          ? `已发现 ${models.length} 个 wrapper 可识别的 RIFE 模型。`
+          : "尚未扫描目录；请点击“选择 models 目录”授权读取。"
+        : `显示当前 vsmlrt.RIFEModel wrapper 支持的 ${allModels.length} 个模型；模型文件是否已安装需自行确认。`;
+    }
+
+    function parseRifeFilename(filename) {
+      const match = filename.match(/^rife_(v\d+\.\d+(?:_(?:lite|heavy))?)(_ensemble)?\.onnx$/i);
+      if (!match) return null;
+      return { name: match[1].replace(".", "_"), ensemble: Boolean(match[2]) };
+    }
+
+    async function scanDirectory(directory, result = new Map()) {
+      for await (const entry of directory.values()) {
+        if (entry.kind === "directory") {
+          await scanDirectory(entry, result);
+          continue;
+        }
+        const model = parseRifeFilename(entry.name);
+        if (!model || !allModels.includes(model.name)) continue;
+        const record = result.get(model.name) || { base: false, ensemble: false };
+        record[model.ensemble ? "ensemble" : "base"] = true;
+        result.set(model.name, record);
+      }
+      return result;
+    }
+
+    async function chooseModelsDirectory() {
+      try {
+        if (!("showDirectoryPicker" in window)) throw new Error("当前浏览器不支持目录授权，请使用 Chromium 系浏览器或切回全量列表");
+        const directory = await window.showDirectoryPicker({ mode: "read" });
+        localModels = await scanDirectory(directory);
+        const models = [...localModels.entries()].filter(([, files]) => files.base || files.ensemble).map(([name]) => name);
+        models.sort((a, b) => allModels.indexOf(a) - allModels.indexOf(b));
+        if (!models.length) throw new Error("所选目录及其子目录中没有发现 wrapper 支持的 rife_*.onnx");
+        renderModels(models);
+        updateRelations();
+        setStatus("ready", "模型目录已扫描", `${directory.name} · ${models.length} 个模型`);
+      } catch (error) {
+        if (error.name !== "AbortError") showDialog("无法扫描模型目录", error.message);
+      }
+    }
+
+    function validate() {
+      const errors = [];
+      if (!Number.isInteger(config.multiplier) || config.multiplier < 2) errors.push("插帧倍率必须是至少为 2 的整数");
+      if (config.scene_threshold < 0 || config.scene_threshold > 1) errors.push("场景切换阈值必须在 0 到 1 之间");
+      if (config.ensemble && ensembleForbidden(config.model)) errors.push("当前 RIFE wrapper 明确禁止该模型使用 Ensemble");
+      if (config.ensemble && $("modelSource").value === "local" && !localModels.get(config.model)?.ensemble) errors.push("本地目录中没有发现该模型的 _ensemble.onnx 文件");
+      if (!config.ensemble && $("modelSource").value === "local" && !localModels.get(config.model)?.base) errors.push("本地目录中没有发现该模型的基础 ONNX 文件");
+      if (!config.static_shape) {
+        const [min, opt, max] = [config.min_shapes, config.opt_shapes, config.max_shapes];
+        if ([...min, ...opt, ...max].some(value => !Number.isInteger(value) || value <= 0)) errors.push("动态尺寸必须是正整数");
+        if (min[0] > opt[0] || opt[0] > max[0] || min[1] > opt[1] || opt[1] > max[1]) errors.push("动态尺寸必须满足 min ≤ opt ≤ max");
+      }
+      return errors;
+    }
+
+    function ensembleForbidden(model) {
+      const match = model.match(/^v4_(\d+)/);
+      if (!match) return false;
+      const minor = Number(match[1]);
+      return [21, 22, 23].includes(minor) || minor >= 25;
+    }
+
+    function updateRelations() {
+      const isRtx = config.backend === "TRT_RTX";
+      document.querySelectorAll(".trt-only").forEach(field => field.hidden = isRtx);
+      ["min_w", "min_h", "opt_w", "opt_h", "max_w", "max_h"].forEach(id => $(id).disabled = config.static_shape);
+
+      const localMissingEnsemble = $("modelSource").value === "local" && !localModels.get(config.model)?.ensemble;
+      const ensembleAllowed = !ensembleForbidden(config.model) && !localMissingEnsemble;
+      $("ensemble").disabled = !ensembleAllowed;
+      if (!ensembleAllowed && config.ensemble) {
+        config.ensemble = false;
+        $("ensemble").checked = false;
+      }
+
+      $("ensembleHint").textContent = ensembleForbidden(config.model)
+        ? "当前 wrapper 明确禁止该版本使用 Ensemble"
+        : localMissingEnsemble
+          ? "本地目录中未发现对应的 _ensemble.onnx"
+          : "需要对应的 _ensemble.onnx 文件；全量模式下请自行确认模型包是否提供";
+      $("modelNotice").hidden = !config.ensemble || $("modelSource").value === "local";
+      $("modelNotice").textContent = "全量列表无法确认本机是否存在对应的 ensemble 模型文件，保存前请自行核对。";
+      $("backendNotice").hidden = !isRtx;
+      $("backendNotice").textContent = "TRT RTX 会先转换 FP16 ONNX，且不接受 TF32、CUBLAS、JIT convolution 或 heuristic 参数；这些标准 TRT 专属项已停用。";
+      $("backendDescription").textContent = backendDescriptions[config.backend];
+      $("runtimeAdvancedTitle").textContent = isRtx ? "TensorRT RTX 高级选项" : "TensorRT 高级选项";
+      $("shapeNotice").hidden = config.static_shape;
+      $("shapeNotice").textContent = "动态 shape 会扩大构建范围。请确保实际处理尺寸落在 min 与 max 之间，并把 opt 设为最常用尺寸。";
+    }
+
+    function render() {
+      keyedControls.forEach(writeControl);
+      writeShapes();
+      renderModels($("modelSource").value === "local" ? [...localModels.keys()] : allModels);
+      updateRelations();
+    }
+
+    function markDirty() {
+      dirty = true;
+      $("downloadButton").disabled = !scriptText;
+      $("saveButton").disabled = !scriptText || !fileHandle;
+      setStatus("dirty", "配置已修改", fileHandle?.name || "可下载为新的 VPY 文件");
+    }
+
+    function collect(event) {
+      const control = event.target.closest("[data-key]");
+      if (control) {
+        const value = readControl(control);
+        if (value !== undefined) config[control.dataset.key] = value;
+      } else if (event.target.closest("#shapeFields")) {
+        readShapes();
+      } else return;
+      updateRelations();
+      markDirty();
+    }
+
+    function updatedScript() {
+      const errors = validate();
+      if (errors.length) throw new Error(errors.join("；"));
+      const json = JSON.stringify(config, null, 2);
+      if (!configPattern.test(scriptText)) throw new Error("脚本中缺少可识别的 RIFE_CONFIG 配置块");
+      return scriptText.replace(configPattern, (_, prefix, _oldJson, suffix) => prefix + json + suffix);
+    }
+
+    async function openScript() {
+      try {
+        if ("showOpenFilePicker" in window) {
+          [fileHandle] = await window.showOpenFilePicker({
+            multiple: false,
+            types: [{ description: "VapourSynth 脚本", accept: { "text/plain": [".vpy"] } }]
+          });
+          scriptText = await (await fileHandle.getFile()).text();
+        } else {
+          const input = document.createElement("input");
+          input.type = "file";
+          input.accept = ".vpy,text/plain";
+          const file = await new Promise((resolve, reject) => {
+            input.onchange = () => input.files[0] ? resolve(input.files[0]) : reject(new Error("未选择文件"));
+            input.click();
+          });
+          scriptText = await file.text();
+          fileHandle = null;
+        }
+
+        const match = scriptText.match(configPattern);
+        if (!match) throw new Error("所选脚本没有 RIFE_CONFIG_BEGIN / END 配置块");
+        config = { ...structuredClone(defaults), ...JSON.parse(match[2]) };
+        dirty = false;
+        render();
+        $("downloadButton").disabled = false;
+        $("saveButton").disabled = !fileHandle;
+        setStatus("ready", "脚本已载入", fileHandle?.name || "浏览器仅允许下载修改后的副本");
+      } catch (error) {
+        if (error.name !== "AbortError") showDialog("无法打开脚本", error.message);
+      }
+    }
+
+    async function saveScript() {
+      try {
+        if (!fileHandle) throw new Error("当前浏览器没有原文件写入权限，请使用“下载副本”");
+        const content = updatedScript();
+        const writable = await fileHandle.createWritable();
+        await writable.write(content);
+        await writable.close();
+        scriptText = content;
+        dirty = false;
+        setStatus("ready", "已保存", fileHandle.name);
+      } catch (error) {
+        showDialog("保存失败", error.message);
+      }
+    }
+
+    function downloadScript() {
+      try {
+        const content = updatedScript();
+        const url = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileHandle?.name || "RIFE_TRT.vpy";
+        link.click();
+        URL.revokeObjectURL(url);
+        setStatus("ready", "副本已生成", link.download);
+      } catch (error) {
+        showDialog("无法生成脚本", error.message);
+      }
+    }
+
+    document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => {
+      document.querySelectorAll(".tab, .pane").forEach(item => item.classList.remove("active"));
+      tab.classList.add("active");
+      $(tab.dataset.pane).classList.add("active");
+    }));
+
+    document.addEventListener("change", collect);
+    $("modelSource").addEventListener("change", () => {
+      const useLocal = $("modelSource").value === "local";
+      $("scanModelsButton").hidden = !useLocal;
+      renderModels(useLocal ? [...localModels.keys()] : allModels);
+      updateRelations();
+    });
+    $("scanModelsButton").addEventListener("click", chooseModelsDirectory);
+    $("openButton").addEventListener("click", openScript);
+    $("saveButton").addEventListener("click", saveScript);
+    $("downloadButton").addEventListener("click", downloadScript);
+    $("resetButton").addEventListener("click", () => { config = structuredClone(defaults); render(); markDirty(); });
+    $("dialogClose").addEventListener("click", () => $("messageDialog").close());
+    window.addEventListener("beforeunload", event => { if (dirty) event.preventDefault(); });
+    render();
+  </script>
+</body>
+</html>
