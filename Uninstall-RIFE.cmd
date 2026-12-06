@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-FileCopyrightText: 2026 Coffecient
+rem SPDX-License-Identifier: GPL-3.0-only
 setlocal
 set "PSModulePath="
 set "uninstaller=%~dp0Uninstall-RIFE.ps1"

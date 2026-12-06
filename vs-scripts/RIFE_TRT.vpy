@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Coffecient
+# SPDX-License-Identifier: GPL-3.0-only
+# See NOTICE.md for upstream references.
+
 import builtins
 import json
 import os

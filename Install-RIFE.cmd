@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-FileCopyrightText: 2026 Coffecient
+rem SPDX-License-Identifier: GPL-3.0-only
 setlocal
 rem Let Windows PowerShell load its own built-in modules when launched from pwsh 7.
 set "PSModulePath="

@@ -1,4 +1,6 @@
 ﻿#requires -Version 5.1
+# SPDX-FileCopyrightText: 2026 Coffecient
+# SPDX-License-Identifier: GPL-3.0-only
 [CmdletBinding(SupportsShouldProcess, ConfirmImpact='High')]
 param([string]$InstallDir)
 

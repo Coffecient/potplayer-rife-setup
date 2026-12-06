@@ -52,3 +52,7 @@ Downloads use the official sources by default. To use a pip mirror, append `-Pip
 **To uninstall**, first back up your playback script if you edited it. Remove the filter from PotPlayer's list, fully exit PotPlayer, then double-click [Uninstall-RIFE.cmd](./Uninstall-RIFE.cmd) **in the installation folder**. Check the folder shown and confirm. You don't need to edit environment variables manually.
 
 If a build cache exists, the uninstaller then shows its full path (normally `%LOCALAPPDATA%\vsmlrt\engines`). **If you're unsure, press Enter to keep it.** Enter or `n` keeps the cache; only `y` deletes the entire cache directory. Other vs-mlrt scripts may share these engines and need to rebuild them next time.
+
+## License
+
+Original project code is licensed under [GPL-3.0-only](./LICENSE). See [NOTICE.md](./NOTICE.md) for the license scope, documentation and screenshots, and third-party credits.

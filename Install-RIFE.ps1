@@ -1,5 +1,6 @@
 ﻿#requires -Version 5.1
-# PotPlayer-RIFE：项目自有部署脚本；来源、署名和使用范围见随附 NOTICE.md。
+# SPDX-FileCopyrightText: 2026 Coffecient
+# SPDX-License-Identifier: GPL-3.0-only
 [CmdletBinding()]
 param(
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'PotPlayer-RIFE'),
