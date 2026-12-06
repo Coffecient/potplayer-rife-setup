@@ -22,7 +22,7 @@ if (-not $dir.PSIsContainer -or -not $dir.Parent -or -not [IO.File]::Exists($mar
 
 function Assert-NotLink($Item) {
     if ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-        throw "安装路径中有链接，未继续卸载：$($Item.FullName)"
+        throw "不会删除链接或其目标：$($Item.FullName)"
     }
 }
 
@@ -99,4 +99,33 @@ if (-not [IO.Directory]::GetFileSystemEntries($root).Count) {
     try { [IO.Directory]::Delete($root) }
     catch [IO.IOException] { Write-Host "空目录仍被占用，稍后可以手动删除：$root" }
 }
-Write-Host '已卸载 PotPlayer-RIFE。未删除共享引擎缓存。'
+Write-Host '已卸载 PotPlayer-RIFE。'
+if (-not $env:LOCALAPPDATA) { return }
+$cacheParent = Join-Path $env:LOCALAPPDATA 'vsmlrt'
+$engineCache = Join-Path $cacheParent 'engines'
+if (-not [IO.Directory]::Exists($engineCache)) {
+    Write-Host "没有需要清理的引擎缓存：$engineCache"
+    return
+}
+
+Write-Host "构建缓存目录：$engineCache"
+Write-Host '其他 vs-mlrt 脚本也可能使用这里的引擎，删除后下次播放可能需要重新编译。'
+try {
+    $answer = Read-Host '是否删除整个构建缓存目录？[y/N]（按回车保留）'
+} catch {
+    $answer = ''
+}
+if (([string]$answer).Trim() -ine 'y') {
+    Write-Host '已保留构建缓存。'
+    return
+}
+try {
+    Assert-NotLink (Get-Item -LiteralPath $cacheParent -Force)
+    $cacheDir = Get-Item -LiteralPath $engineCache -Force
+    Assert-NotLink $cacheDir
+    Test-RemovalTree $cacheDir
+    Remove-Item -LiteralPath $cacheDir.FullName -Recurse -Force -Confirm:$false
+    Write-Host "已删除构建缓存：$engineCache"
+} catch {
+    Write-Warning "卸载已完成，但缓存未能完全清理：$engineCache。$($_.Exception.Message)"
+}

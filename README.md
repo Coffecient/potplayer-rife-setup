@@ -1,53 +1,54 @@
-# 在 PotPlayer 里用 RIFE 插帧
+# RIFE frame interpolation for PotPlayer
 
-适用于 **Windows 10/11 x64、64 位 PotPlayer、支持此版 TensorRT 的 NVIDIA 显卡**。默认用 RIFE v4.25 Lite 做 2 倍插帧，例如 24 → 48 fps。不用全局安装 Python、CUDA Toolkit 或 7-Zip。
+English | [简体中文](./README.zh-CN.md)
 
-> **VapourSynth 请用 R79，不要单独升级。** 本方案实测组合是 **VapourSynth R79 + vs-mlrt v15.16（TensorRT）**。后者的 `vstrt.dll` 仍用 API 3，而 [VapourSynth 从 R80 起已移除 API 3](https://github.com/vapoursynth/vapoursynth/blob/R80/src/core/vscore.cpp#L2327-L2335)。R79 上出现 `API3 … deprecated` 是警告，仍能插帧；在 R80–R82 上则无法加载这个插件。安装脚本已锁定 R79，无需手动选版。
+Play a 24 fps video at 48 fps in PotPlayer using RIFE v4.25 Lite, VapourSynth, and TensorRT. The installer sets up a portable runtime for your Windows account. You don't need a system-wide Python installation, the CUDA Toolkit, 7-Zip, or administrator access to run the setup script.
 
-**旧驱动能用吗？** [vs-mlrt v15.16 发布说明](https://github.com/AmusementClub/vs-mlrt/releases/tag/v15.16)表示运行包已升级到 CUDA 13.2，并不是要求 `nvidia-smi` 的 CUDA Version 必须显示 13.2。[NVIDIA 的小版本兼容表](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html)给出的 CUDA 13.x 驱动门槛是 **R580 系列或更新**。达到门槛可先用现有驱动试播，但不保证所有 TensorRT 引擎都能在旧驱动上编译。低于 R580 请更新驱动，单装 Toolkit 不能替代。
+## Before you start
 
-| 谁来做                   | 具体工作                                                                                                                                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 用户 / 系统安装程序      | 准备 [64 位 PotPlayer](https://potplayer.daum.net/)；按上面的兼容说明判断是否需要更新 [NVIDIA 驱动](https://www.nvidia.com/Download/index.aspx)。                                             |
-| 脚本（普通用户权限即可） | 下载并核验便携 Python、VapourSynth、SynthFilter、TensorRT 运行包和模型；部署播放脚本、自检插件，最后设置**当前用户**的 `VSSCRIPT_PATH`。不改系统级 PATH，不运行滤镜的系统注册程序。 |
-| 用户 / PotPlayer         | 选择 Copy-Back、挂接外部滤镜、用自己的视频确认效果。脚本不改播放器配置。                                                                                                                    |
+- Use **Windows 10 or 11 x64**, [64-bit PotPlayer](https://potplayer.daum.net/), and an NVIDIA GPU supported by TensorRT 10.16. Allow **at least 6 GB** on the installation drive (about 2.74 GB of downloads), plus space for compiled engines.
+- **Keep the bundled VapourSynth R79.** The TensorRT plugin in vs-mlrt v15.16 still uses API 3. R79 warns that the API is deprecated but can run the plugin; [R80 removed API 3](https://github.com/vapoursynth/vapoursynth/blob/R80/src/core/vscore.cpp#L2327-L2335). Don't upgrade VapourSynth on its own.
+- **Check the driver, not the Toolkit.** [vs-mlrt v15.16](https://github.com/AmusementClub/vs-mlrt/releases/tag/v15.16) ships a CUDA 13.2 runtime. The CUDA version in `nvidia-smi` need not read exactly 13.2. [NVIDIA lists R580 or newer](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html) for CUDA 13.x minor-version compatibility. If you meet that threshold, try your current driver first; some engines may still require a newer one. For older drivers, [update the NVIDIA driver](https://www.nvidia.com/Download/index.aspx).
 
-## 1. 双击安装
+Already use another VapourSynth environment? Setup won't silently replace its user registration. If it reports a conflict, keep your existing registration unless you intend to switch.
 
-已经装过其他 VapourSynth？本工具不会自动替换已有的用户注册；若提示冲突，先保留原环境。第一次安装的用户无需处理。
+## 1. Install
 
-1. **先解除锁定，再解压。** 右键下载的项目 ZIP → **属性 → 常规** → 在底部勾选 **解除锁定** → **应用 / 确定**，然后解压整个 ZIP。没有此选项表示文件未带该下载标记，可直接解压。若已解压且启动被拦，先解除 ZIP 的锁定，再重新解压到新目录。
-2. 在解压后的文件夹里双击 [Install-RIFE.cmd](./Install-RIFE.cmd)，不用管理员权限。脚本会另外创建 **`%LOCALAPPDATA%\PotPlayer-RIFE`** 作为安装目录，不会装在 ZIP 的解压目录里。下载约 2.74 GB，安装盘建议预留 **至少 6 GB**，另留引擎缓存空间。完成后，窗口会列出滤镜和两个 VPY 的完整路径，下一步直接照着选。
+1. **Unblock the ZIP before extracting it.** Right-click the downloaded ZIP → **Properties → General**. If **Unblock** appears, select it and click **Apply → OK**. Extract the whole ZIP. If you already extracted it and Windows blocked the launcher, unblock the ZIP and extract it again into a fresh folder.
+2. Double-click [Install-RIFE.cmd](./Install-RIFE.cmd) in the extracted folder. Run it as your **normal user**. Setup downloads and verifies the packages, checks the TensorRT plugin, and registers the portable environment for your account without changing the system PATH. It installs into **`%LOCALAPPDATA%\PotPlayer-RIFE`**, not into the folder you extracted. Keep the window's three paths handy: the filter, the test script, and the playback script.
 
 <details>
-<summary>想换安装盘，或下载太慢？</summary>
+<summary>Choose another drive or download mirror</summary>
 
-在解压后的文件夹里打开终端。例如，要装到 D 盘：
+Open a terminal in the extracted folder. For example:
 
 ```powershell
 .\Install-RIFE.cmd -InstallDir "D:\PotPlayer-RIFE"
 ```
 
-`-InstallDir` 填的是**最终安装目录，不是它的上一级**。上例会直接创建 `D:\PotPlayer-RIFE\runtime`、`D:\PotPlayer-RIFE\scripts` 等，不会再套一层 `PotPlayer-RIFE`。选一个不存在的新目录或空文件夹，不要填盘根目录或放了其他文件的文件夹。
+`-InstallDir` is the **final installation folder**, not its parent. This example creates `D:\PotPlayer-RIFE\runtime` and `D:\PotPlayer-RIFE\scripts` directly. Choose a new or empty folder, not the root of a drive or a folder containing other files.
 
-默认从官方直连下载。需要加速时，可在同一条命令后加 `-PipIndexUrl "https://pypi.tuna.tsinghua.edu.cn/simple"` 或 `-GitHubProxy "https://gh-proxy.com/"`，也可同时使用。pip 镜像只用于 pip wheel；GitHub 代理须支持“前缀/完整 HTTPS URL”。中断后重跑同一命令即可。
+Downloads use the official sources by default. To use a pip mirror, append `-PipIndexUrl "https://pypi.tuna.tsinghua.edu.cn/simple"`. For GitHub downloads, append `-GitHubProxy "https://gh-proxy.com/"`. These options work separately or together. The pip mirror is only used for the pip wheel; a GitHub proxy must accept a prefix followed by the full HTTPS URL. If a download stops, rerun the same command.
 
 </details>
 
-## 2. 在 PotPlayer 挂接一次
+## 2. Connect the filter in PotPlayer
 
-1. **彻底退出播放器，重新打开**。按 F5 → 滤镜 → 内置解码器/DXVA 设置，启用硬件加速，将 **DXVA2 Copy-Back** 设为 **D3D11: 自动选择**。
-2. 打开**滤镜 → 全局滤镜优先权**（或个人滤镜）。① 点 **添加外部滤镜**，打开安装窗口列出的 **vapoursynth_filter_64.ax**；② **点 VapourSynth Filter 的名称，让整行变蓝**，不是只在左边的小方框打勾；③ 点 **滤镜信息**。该滤镜的优先顺序设为 **强制使用** 即可，先设或等选完脚本再设都可以。不用另装图中的 Bluesky 滤镜。
+1. Fully exit PotPlayer, then reopen it. Press **F5** and open **Filter Control → Video Decoder → Built-in Video Codec/DXVA Settings**. Enable hardware acceleration and set **DXVA2 Copy-Back** to **D3D11: Auto**.
+2. Open **Global Filter Priority** (or your profile's filter priority list). Follow the numbers in the screenshot: **①** Click **Add external filter** and open the `vapoursynth_filter_64.ax` path printed by setup. **②** Click the **VapourSynth Filter name** so the whole row turns blue; ticking the checkbox does not select the row. **③** Open **Filter information**. Set the filter to **Prefer** (shown as **强制使用** in the screenshot); you can do this before or after picking the script. Ignore the unrelated Bluesky filter.
 
-   ![① 添加外部滤镜；② 点击滤镜名称而非复选框；③ 打开滤镜信息。虚线框是强制使用选项。](./docs/images/potplayer-external-filter-steps.png)
+   ![PotPlayer: add an external filter, click its name to highlight the row, then open Filter information. The dashed box marks the priority setting.](./docs/images/potplayer-external-filter-steps.png)
 
-3. 在 **Script to use** 一栏，① 点 **Browse**，先选安装目录中的 **test.vpy** 做测试；② 核对路径；③ 点 **确定**。播放视频，左上角应显示 **External VapourSynth Filter OK**，表示滤镜已正确加载。看不到字时先检查滤镜是否在播放链中。这一步还不涉及模型，所以不必重装模型。
+3. Under **Script to use**, **①** click **Browse** and choose `test.vpy` from the path printed by setup, **②** check the path, and **③** click **OK**. Play a video. **External VapourSynth Filter OK** should appear at the top left. If it doesn't, check that the filter is active before troubleshooting the model: this test doesn't use RIFE.
 
-   ![滤镜设置：浏览、核对 VPY 路径、确定；图中展示切换到正式插帧脚本后的状态](./docs/images/synthfilter-script-selection-steps.png)
-4. 字幕测试通过后，在同一处改选 **RIFE_TRT.vpy**（如上图，以自己的实际路径为准），重新打开视频。首次播放会自动编译引擎；用 24 fps 的片段按 Tab 查看**输出**是否约 48 fps（源帧率仍为 24）。看到测试字样只说明滤镜连通，不代表已经插帧。
+   ![SynthFilter: browse for a VPY file, check its path, and confirm. The screenshot shows the final playback script rather than the test script.](./docs/images/synthfilter-script-selection-steps.png)
 
-## 停用或卸载
+4. Go back to **Browse**, switch to `RIFE_TRT.vpy`, and reopen the video. The first playback builds an engine and can take longer to start. Press **Tab** with a 24 fps clip: the **output** should be about 48 fps even though the source still reads 24 fps.
 
-**只想暂时关闭插帧？** 在 PotPlayer 的滤镜列表里取消勾选 **VapourSynth Filter**，重新打开视频即可。
+## Disable or uninstall
 
-**要卸载？** 在同一列表选中该滤镜，点 **移除**，彻底退出 PotPlayer，再双击**安装目录里**的 [Uninstall-RIFE.cmd](./Uninstall-RIFE.cmd)，核对目录后确认。无需手改环境变量；共享的引擎缓存会保留。如果自己改过播放脚本，卸载前先另存一份。
+**To turn interpolation off temporarily**, untick **VapourSynth Filter** in PotPlayer's filter list and reopen the video.
+
+**To uninstall**, first back up your playback script if you edited it. Remove the filter from PotPlayer's list, fully exit PotPlayer, then double-click [Uninstall-RIFE.cmd](./Uninstall-RIFE.cmd) **in the installation folder**. Check the folder shown and confirm. You don't need to edit environment variables manually.
+
+If a build cache exists, the uninstaller then shows its full path (normally `%LOCALAPPDATA%\vsmlrt\engines`). **If you're unsure, press Enter to keep it.** Enter or `n` keeps the cache; only `y` deletes the entire cache directory. Other vs-mlrt scripts may share these engines and need to rebuild them next time.
